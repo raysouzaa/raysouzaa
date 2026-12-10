@@ -26,13 +26,6 @@
   <main id="view-meeting" class="view">
     <section class="card">
       <input id="meeting-name" class="input" placeholder="Nome da reunião (ex.: Reunião de obra)" autocomplete="off">
-      <div class="people">
-        <div class="people-head">
-          <span class="label">Quem está falando?</span>
-          <button class="link" id="btn-add-person">+ pessoa</button>
-        </div>
-        <div id="people-list" class="chips"></div>
-      </div>
     </section>
 
     <section class="card transcript-card">
@@ -55,7 +48,7 @@
         <span class="hint" id="demand-count">0</span>
       </div>
       <ul id="demands" class="demands"></ul>
-      <p class="hint" id="demands-empty">Toque em <b>Marcar demanda</b> logo depois que alguém pedir algo. Frases como "precisa", "vamos fazer" ou "até sexta" aparecem destacadas.</p>
+      <p class="hint" id="demands-empty">No fim, toque em <b>Finalizar… › Gerar pauta</b> e as demandas aparecem aqui sozinhas. Se quiser garantir alguma, toque em <b>★ Marcar demanda</b> na hora.</p>
     </section>
 
     <section class="card" id="result-card" hidden>
@@ -98,8 +91,6 @@
     <label class="label" for="api-key">Chave da API do Claude</label>
     <input id="api-key" class="input" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <p class="hint">Fica salva só neste aparelho. Crie em console.anthropic.com → API Keys. Sem chave, o app transcreve e exporta normalmente; só o botão "Gerar pauta" precisa dela.</p>
-    <label class="label" for="default-people">Participantes padrão (separados por vírgula)</label>
-    <input id="default-people" class="input" placeholder="Ana, Bruno, Carla">
     <label class="label" for="keywords">Palavras que indicam demanda</label>
     <textarea id="keywords" class="input" rows="3"></textarea>
     <button class="btn block primary" id="btn-save-settings">Salvar</button>

@@ -1,6 +1,6 @@
 # Pautas: transcrição de reuniões presenciais
 
-Web app para iPhone (e computador) que transcreve a reunião ao vivo e, no fim, gera **pautas, decisões e demandas** com responsável e prazo.
+Web app para iPhone (e computador) que funciona como os "leitores" de call, só que para reunião presencial: deixa o iPhone na mesa, ele transcreve tudo e, no fim, gera **resumo, pautas, decisões e demandas** (com responsável e prazo quando forem ditos).
 
 - **Transcrição:** reconhecimento de voz do próprio navegador (Safari no iPhone). Grátis, precisa de internet.
 - **Pauta e demandas:** Claude Haiku 5.5 pela API da Anthropic. Custa frações de centavo por reunião. É opcional: sem chave, o app transcreve, marca demandas e exporta do mesmo jeito.
@@ -12,7 +12,7 @@ Suba **todos os arquivos desta pasta** (incluindo `vendor/`) para qualquer hospe
 
 Não há etapa de build: são arquivos prontos (`index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, ícones e `vendor/anthropic-sdk.js`).
 
-Ao publicar uma versão nova, troque `pautas-v1` por `pautas-v2` (e assim por diante) no `sw.js`, para o iPhone baixar a atualização.
+Ao publicar uma versão nova, aumente o número em `pautas-v2` no `sw.js` (para `pautas-v3`, e assim por diante), para o iPhone baixar a atualização.
 
 ## 2. Instalar no iPhone
 
@@ -32,8 +32,7 @@ A chave fica guardada só no navegador do aparelho e vai direto para a API da An
 ## 4. Usar na reunião
 
 - **Gravar / Parar**: liga a transcrição. Deixe o iPhone no meio da mesa, com a **tela ligada** e o app **aberto**. Se a tela bloquear ou você trocar de app, a gravação pausa. O app tenta manter a tela acesa sozinho; se não conseguir, ajuste em Ajustes › Tela e Brilho › Bloqueio Automático.
-- **Quem está falando?**: toque no nome de quem começou a falar, e as próximas falas ficam com esse nome. Segure o nome para remover a pessoa.
-- **★ Marcar demanda**: transforma a última frase em demanda. Também dá para tocar em **+ demanda** em qualquer fala.
+- Você não precisa fazer mais nada durante a reunião. Se quiser garantir que algo vire demanda, toque em **★ Marcar demanda** (pega a última frase) ou em **+ demanda** em qualquer fala.
 - Frases com palavras como "precisa", "até sexta" ou "fica com" aparecem **destacadas em amarelo**. A lista de palavras pode ser editada em ⚙.
 - **Finalizar…**
   - **✨ Gerar pauta e demandas**: envia a transcrição ao Claude e recebe resumo, pautas, decisões, demandas e pendências.
@@ -43,7 +42,7 @@ A chave fica guardada só no navegador do aparelho e vai direto para a API da An
 
 ## Limites conhecidos
 
-- O reconhecimento de voz não sabe quem está falando; por isso existem os botões de nome.
+- O app não identifica quem está falando. Responsáveis só aparecem nas demandas quando o nome é dito na conversa ("o Bruno fica com isso").
 - A qualidade depende do microfone e do barulho da sala. Um microfone de mesa ou lapela ajuda muito.
 - O Safari reinicia o reconhecimento a cada pausa longa. O app religa sozinho, mas uma palavra ou outra pode se perder na troca.
 

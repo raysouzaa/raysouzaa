@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir rápido e sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const CACHE = "pautas-v1";
+const CACHE = "pautas-v2";
 const FILES = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icon-180.png", "icon-512.png", "vendor/anthropic-sdk.js"];
 
 self.addEventListener("install", (e) => {

@@ -37,18 +37,14 @@ function toast(msg, ms = 2600) {
 
 // ---------- estado ----------
 const settings = Object.assign(
-  { apiKey: "", defaultPeople: "", keywords: DEFAULT_KEYWORDS },
+  { apiKey: "", keywords: DEFAULT_KEYWORDS },
   load(SETTINGS_KEY, {})
 );
 let meetings = load(STORE_KEY, []);
 let current = meetings[0] || newMeeting();
 
 function newMeeting() {
-  const people = settings.defaultPeople.split(",").map((p) => p.trim()).filter(Boolean);
-  const m = {
-    id: uid(), name: "", createdAt: Date.now(),
-    people, speaker: "", segments: [], demands: [], result: null,
-  };
+  const m = { id: uid(), name: "", createdAt: Date.now(), segments: [], demands: [], result: null };
   meetings.unshift(m);
   persist();
   return m;
@@ -66,21 +62,9 @@ let kwRe = keywordRegex();
 function render() {
   $("#meeting-name").value = current.name;
   $("#title").textContent = current.name || "Pautas";
-  renderPeople();
   renderTranscript();
   renderDemands();
   renderResult();
-}
-
-function renderPeople() {
-  const list = $("#people-list");
-  if (!current.people.length) {
-    list.innerHTML = `<span class="hint">Adicione os participantes para marcar quem fala (opcional).</span>`;
-    return;
-  }
-  list.innerHTML = current.people
-    .map((p) => `<button class="chip ${p === current.speaker ? "on" : ""}" data-person="${esc(p)}">${esc(p)}</button>`)
-    .join("");
 }
 
 let interimText = "";
@@ -94,7 +78,7 @@ function renderTranscript() {
   box.innerHTML =
     current.segments.map((s) => `
       <div class="seg ${s.hl ? "hl" : ""}">
-        <div class="meta">${hhmm(s.t)}${s.who ? ` · <span class="who">${esc(s.who)}</span>` : ""}</div>
+        <div class="meta">${hhmm(s.t)}</div>
         <div>${esc(s.text)}</div>
         <button class="seg-act" data-demand-from="${s.id}">+ demanda</button>
       </div>`).join("") +
@@ -110,12 +94,11 @@ function renderDemands() {
     <li class="demand" data-id="${d.id}">
       <textarea class="input" rows="2" data-field="text" placeholder="O que precisa ser feito">${esc(d.text)}</textarea>
       <div class="row">
-        <input class="input" data-field="owner" placeholder="Responsável" value="${esc(d.owner)}" list="people-datalist">
+        <input class="input" data-field="owner" placeholder="Responsável" value="${esc(d.owner)}">
         <input class="input" data-field="due" placeholder="Prazo" value="${esc(d.due)}">
       </div>
       <button class="del" data-del="${d.id}">Remover</button>
-    </li>`).join("") +
-    `<datalist id="people-datalist">${current.people.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>`;
+    </li>`).join("");
 }
 
 function renderResult() {
@@ -149,10 +132,10 @@ function setStatus(text, isRec) {
   btn.classList.toggle("primary", !isRec);
 }
 
-function addSegment(text, who = current.speaker) {
+function addSegment(text) {
   text = text.trim();
   if (!text) return null;
-  const seg = { id: uid(), t: Date.now(), who, text, hl: !!(kwRe && kwRe.test(norm(text))) };
+  const seg = { id: uid(), t: Date.now(), text, hl: !!(kwRe && kwRe.test(norm(text))) };
   current.segments.push(seg);
   persist();
   renderTranscript();
@@ -239,8 +222,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- demandas ----------
-function addDemand(text, segId = null, owner = "") {
-  current.demands.push({ id: uid(), text: text || "", owner: owner || "", due: "", segId });
+function addDemand(text, segId = null) {
+  current.demands.push({ id: uid(), text: text || "", owner: "", due: "", segId });
   persist();
   renderDemands();
 }
@@ -249,7 +232,7 @@ function markDemand() {
   const last = current.segments[current.segments.length - 1];
   const text = interimText || (last && last.text) || "";
   if (!text) { addDemand(""); toast("Demanda em branco criada. Preencha abaixo."); return; }
-  addDemand(text, last?.id, last?.who);
+  addDemand(text, last?.id);
   toast("Demanda marcada ★");
 }
 
@@ -280,24 +263,23 @@ const RESULT_SCHEMA = {
 };
 
 const SYSTEM_PROMPT = `Você organiza atas de reuniões presenciais em português do Brasil.
-Você recebe a transcrição automática de uma reunião (pode ter erros de reconhecimento de voz, palavras trocadas e frases cortadas) e uma lista de demandas que alguém marcou à mão durante a reunião.
+Você recebe a transcrição automática de uma reunião, feita por um único celular no meio da mesa. Ela não diz quem está falando, pode ter erros de reconhecimento de voz, palavras trocadas e frases cortadas, e as falas de pessoas diferentes aparecem misturadas em sequência. Você também recebe as demandas que alguém marcou à mão durante a reunião (pode não haver nenhuma).
 
 Devolva:
 - resumo: 2 a 4 frases sobre o que a reunião tratou.
 - pautas: os assuntos discutidos, na ordem em que apareceram, cada um com os pontos principais.
 - decisoes: o que foi decidido ou combinado.
-- demandas: tarefas concretas que alguém precisa fazer. Inclua todas as demandas marcadas à mão (reescritas de forma clara) e as que você identificar na fala. Escreva cada uma começando com um verbo. "responsavel" é o nome da pessoa se ficou claro, senão "". "prazo" é como foi dito ("sexta-feira", "15/12", "semana que vem"), senão "".
+- demandas: tarefas concretas que alguém precisa fazer. Inclua todas as demandas marcadas à mão (reescritas de forma clara) e as que você identificar na fala. Escreva cada uma começando com um verbo. "responsavel" é o nome da pessoa só se ele foi dito na conversa (ex.: "o Bruno fica com isso"), senão "". "prazo" é como foi dito ("sexta-feira", "15/12", "semana que vem"), senão "".
 - pendencias: perguntas sem resposta ou assuntos que ficaram para depois.
 
 Não invente nomes, prazos ou fatos que não estejam na transcrição. Corrija erros óbvios de transcrição só quando o sentido for claro.`;
 
 function buildUserMessage() {
-  const lines = current.segments.map((s) => `[${hhmm(s.t)}]${s.who ? ` ${s.who}:` : ""} ${s.text}`);
+  const lines = current.segments.map((s) => `[${hhmm(s.t)}] ${s.text}`);
   const marked = current.demands.filter((d) => d.text.trim())
     .map((d) => `- ${d.text}${d.owner ? ` (responsável: ${d.owner})` : ""}${d.due ? ` (prazo: ${d.due})` : ""}`);
   return [
     `Reunião: ${current.name || "(sem nome)"} — ${dateStr(current.createdAt)}`,
-    current.people.length ? `Participantes: ${current.people.join(", ")}` : "",
     "",
     "<transcricao>", lines.join("\n") || "(vazia)", "</transcricao>",
     "",
@@ -377,7 +359,6 @@ async function generateWithClaude() {
 function exportText() {
   const r = current.result;
   const out = [`*${current.name || "Reunião"}* — ${dateStr(current.createdAt)}`];
-  if (current.people.length) out.push(`Participantes: ${current.people.join(", ")}`);
   if (r) {
     out.push("", r.resumo, "", "*Pautas*");
     r.pautas.forEach((p) => { out.push(`• ${p.titulo}`); p.pontos.forEach((x) => out.push(`   - ${x}`)); });
@@ -392,7 +373,7 @@ function exportText() {
   if (r?.pendencias.length) { out.push("", "*Pendências*"); r.pendencias.forEach((x) => out.push(`• ${x}`)); }
   if (!r && current.segments.length) {
     out.push("", "*Transcrição*");
-    current.segments.forEach((s) => out.push(`[${hhmm(s.t)}]${s.who ? ` ${s.who}:` : ""} ${s.text}`));
+    current.segments.forEach((s) => out.push(`[${hhmm(s.t)}] ${s.text}`));
   }
   return out.join("\n");
 }
@@ -472,20 +453,15 @@ $("#history-list").addEventListener("click", (e) => {
 
 $("#btn-settings").addEventListener("click", () => {
   $("#api-key").value = settings.apiKey;
-  $("#default-people").value = settings.defaultPeople;
   $("#keywords").value = settings.keywords;
   openDialog("#dlg-settings");
 });
 $("#btn-save-settings").addEventListener("click", () => {
   settings.apiKey = $("#api-key").value.trim();
-  settings.defaultPeople = $("#default-people").value.trim();
   settings.keywords = $("#keywords").value.trim() || DEFAULT_KEYWORDS;
   save(SETTINGS_KEY, settings);
   kwRe = keywordRegex();
   current.segments.forEach((s) => (s.hl = !!(kwRe && kwRe.test(norm(s.text)))));
-  if (!current.people.length && settings.defaultPeople) {
-    current.people = settings.defaultPeople.split(",").map((p) => p.trim()).filter(Boolean);
-  }
   persist(); closeDialogs(); render(); toast("Salvo ✓");
 });
 
@@ -495,40 +471,11 @@ $("#meeting-name").addEventListener("input", (e) => {
   persist();
 });
 
-$("#btn-add-person").addEventListener("click", () => {
-  const name = (prompt("Nome do participante:") || "").trim();
-  if (!name || current.people.includes(name)) return;
-  current.people.push(name);
-  persist(); renderPeople(); renderDemands();
-});
-$("#people-list").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-person]");
-  if (!b) return;
-  const p = b.dataset.person;
-  current.speaker = current.speaker === p ? "" : p;
-  persist(); renderPeople();
-});
-// Segurar o nome remove o participante.
-let pressTimer;
-$("#people-list").addEventListener("pointerdown", (e) => {
-  const b = e.target.closest("[data-person]");
-  if (!b) return;
-  pressTimer = setTimeout(() => {
-    if (confirm(`Remover ${b.dataset.person}?`)) {
-      current.people = current.people.filter((x) => x !== b.dataset.person);
-      if (current.speaker === b.dataset.person) current.speaker = "";
-      persist(); renderPeople();
-    }
-  }, 700);
-});
-["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
-  $("#people-list").addEventListener(ev, () => clearTimeout(pressTimer)));
-
 $("#transcript").addEventListener("click", (e) => {
   const b = e.target.closest("[data-demand-from]");
   if (!b) return;
   const s = current.segments.find((x) => x.id === b.dataset.demandFrom);
-  if (s) { addDemand(s.text, s.id, s.who); toast("Demanda adicionada ★"); }
+  if (s) { addDemand(s.text, s.id); toast("Demanda adicionada ★"); }
 });
 
 $("#manual-form").addEventListener("submit", (e) => {
