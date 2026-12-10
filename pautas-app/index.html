@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pautas</title>
+  <meta name="description" content="Transcreve reuniões presenciais e gera pautas e demandas.">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pautas">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-512.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="btn-history" aria-label="Histórico">☰</button>
+    <h1 id="title">Pautas</h1>
+    <button class="icon-btn" id="btn-settings" aria-label="Configurações">⚙</button>
+  </header>
+
+  <!-- Tela: reunião -->
+  <main id="view-meeting" class="view">
+    <section class="card">
+      <input id="meeting-name" class="input" placeholder="Nome da reunião (ex.: Reunião de obra)" autocomplete="off">
+      <div class="people">
+        <div class="people-head">
+          <span class="label">Quem está falando?</span>
+          <button class="link" id="btn-add-person">+ pessoa</button>
+        </div>
+        <div id="people-list" class="chips"></div>
+      </div>
+    </section>
+
+    <section class="card transcript-card">
+      <div class="transcript-head">
+        <span class="label">Transcrição</span>
+        <span id="status" class="status">Parado</span>
+      </div>
+      <div id="transcript" class="transcript" aria-live="polite">
+        <p class="empty">Toque em <b>Gravar</b> e deixe o iPhone no meio da mesa.</p>
+      </div>
+      <form id="manual-form" class="manual">
+        <input id="manual-input" class="input" placeholder="Digitar uma fala ou anotação…" autocomplete="off">
+        <button class="btn small" type="submit">Adicionar</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="transcript-head">
+        <span class="label">Demandas</span>
+        <span class="hint" id="demand-count">0</span>
+      </div>
+      <ul id="demands" class="demands"></ul>
+      <p class="hint" id="demands-empty">Toque em <b>Marcar demanda</b> logo depois que alguém pedir algo. Frases como "precisa", "vamos fazer" ou "até sexta" aparecem destacadas.</p>
+    </section>
+
+    <section class="card" id="result-card" hidden>
+      <div class="transcript-head">
+        <span class="label">Pauta gerada</span>
+      </div>
+      <div id="result"></div>
+    </section>
+  </main>
+
+  <!-- Barra de ações fixa -->
+  <nav class="actions" id="actions">
+    <button class="btn" id="btn-mark">★ Marcar demanda</button>
+    <button class="btn primary" id="btn-record">● Gravar</button>
+    <button class="btn" id="btn-more">Finalizar…</button>
+  </nav>
+
+  <!-- Menu de finalizar -->
+  <dialog id="dlg-more" class="sheet">
+    <h2>Finalizar reunião</h2>
+    <button class="btn block primary" id="btn-ai">✨ Gerar pauta e demandas (Claude)</button>
+    <button class="btn block" id="btn-share">Compartilhar (WhatsApp, e-mail…)</button>
+    <button class="btn block" id="btn-copy">Copiar texto</button>
+    <button class="btn block" id="btn-csv">Baixar demandas (planilha CSV)</button>
+    <button class="btn block" id="btn-new">Nova reunião</button>
+    <button class="btn block danger" id="btn-delete">Apagar esta reunião</button>
+    <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <!-- Histórico -->
+  <dialog id="dlg-history" class="sheet">
+    <h2>Reuniões</h2>
+    <ul id="history-list" class="history"></ul>
+    <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <!-- Configurações -->
+  <dialog id="dlg-settings" class="sheet">
+    <h2>Configurações</h2>
+    <label class="label" for="api-key">Chave da API do Claude</label>
+    <input id="api-key" class="input" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint">Fica salva só neste aparelho. Crie em console.anthropic.com → API Keys. Sem chave, o app transcreve e exporta normalmente; só o botão "Gerar pauta" precisa dela.</p>
+    <label class="label" for="default-people">Participantes padrão (separados por vírgula)</label>
+    <input id="default-people" class="input" placeholder="Ana, Bruno, Carla">
+    <label class="label" for="keywords">Palavras que indicam demanda</label>
+    <textarea id="keywords" class="input" rows="3"></textarea>
+    <button class="btn block primary" id="btn-save-settings">Salvar</button>
+    <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
