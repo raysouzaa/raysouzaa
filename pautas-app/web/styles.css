@@ -139,3 +139,6 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .entradas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .entradas .btn { flex: 1; text-align: center; font-size: 14px; }
 [hidden] { display: none !important; }
+.passos { padding-left: 22px; margin: 12px 0; }
+.passos li { margin: 8px 0; }
+label.btn.block { text-align: center; }

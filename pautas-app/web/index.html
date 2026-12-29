@@ -25,6 +25,7 @@
   <!-- Tela: reunião -->
   <main id="view-meeting" class="view">
     <div id="alerta" class="alerta" role="alert" hidden></div>
+    <button class="btn primary" id="btn-tela-apagada">Gravar com a tela apagada</button>
     <section class="card">
       <input id="meeting-name" class="input" placeholder="Nome da reunião (ex.: Reunião de obra)" autocomplete="off">
     </section>
@@ -102,6 +103,21 @@
     <label class="label" for="keywords">Palavras que indicam demanda</label>
     <textarea id="keywords" class="input" rows="3"></textarea>
     <button class="btn block primary" id="btn-save-settings">Salvar</button>
+    <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <!-- Gravar com a tela apagada: o iOS só deixa isso para apps, então quem grava é o Gravador -->
+  <dialog id="dlg-tela-apagada" class="sheet">
+    <h2>Gravar com a tela apagada</h2>
+    <p class="hint">O iPhone não deixa uma página gravar com a tela apagada. O app <b>Gravador</b>, que já vem nele, grava.</p>
+    <ol class="passos">
+      <li>Abra o <b>Gravador</b> e toque no botão vermelho. Pode apagar a tela.</li>
+      <li>No fim, pare a gravação, toque em <b>•••</b>, em <b>Compartilhar</b> e em <b>Salvar em Arquivos</b>.</li>
+      <li>Volte aqui, toque no botão abaixo e escolha a gravação. A pauta sai sozinha.</li>
+    </ol>
+    <label class="btn block primary" for="gravacao">Enviar a gravação</label>
+    <input id="gravacao" type="file" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac,.qta" hidden>
+    <p class="hint">Durante a reunião, não abra vídeo nem áudio em outro app: isso para o Gravador.</p>
     <button class="btn block ghost" data-close>Fechar</button>
   </dialog>
 

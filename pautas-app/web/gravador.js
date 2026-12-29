@@ -121,14 +121,15 @@ export class Gravador {
     if (!this.ligado) return;
     if (this.memoria.length) this.esvaziarMemoria();
     if (this.estado === "interrompido") return this.retomar();
-    if (parado > 10000) return this.interromper("a tela apagou ou o app saiu da frente");
+    if (parado > 10000) return this.interromper("a tela apagou ou o app saiu da frente", agora - parado);
     if (agora - this.ultimoDado > PEDACO_MS * 4) return this.interromper("o som parou de chegar");
     if (agora - this.atual.parte.inicio > MINUTOS_POR_PARTE * 60000) this.trocarParte();
   }
 
-  interromper(motivo) {
+  interromper(motivo, desde = Infinity) {
     if (!this.ligado || this.estado === "interrompido") return;
-    this.buraco = this.ultimoDado;
+    // Ao descongelar, um pedaço antigo pode chegar antes do tique e parecer som novo: vale o momento mais cedo.
+    this.buraco = Math.min(this.ultimoDado, desde);
     this.mudar("interrompido", motivo);
     this.fecharAtual();
     this.soltarMicrofone();

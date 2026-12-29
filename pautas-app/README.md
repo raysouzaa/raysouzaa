@@ -6,11 +6,15 @@ Avise as pessoas da reunião de que ela está sendo gravada.
 
 ## Como usar
 
-1. **Gravar** no começo, **Parar** no fim. Deixe a **tela ligada**, o app **aberto** e o **Não Perturbe** ligado.
-2. **Gerar pauta e demandas**. Pode fechar o app: ela fica pronta no servidor.
-3. **Compartilhar** por WhatsApp ou e-mail, ou baixar a planilha de demandas.
+**Com a tela apagada (o caminho normal).** O iOS não deixa nenhuma página da web gravar com a tela apagada, nem com permissão do microfone, nem como atalho na Tela de Início. Quem grava é o app **Gravador**, que já vem no iPhone:
 
-**Reunião longa, ou se você vai usar o iPhone durante ela:** grave no app **Gravador** do iPhone, que continua quando você usa outro app (desde que ele não toque som). Depois compartilhe a gravação, escolha **Salvar em Arquivos** e, no Pautas, toque em **Enviar áudio pronto**. No iPhone 12 ou mais novo o Gravador também transcreve sozinho: dá para copiar o texto e usar **Colar transcrição**.
+1. No **Gravador**, toque no botão vermelho. Pode apagar a tela. Não abra vídeo nem áudio em outro app: isso para a gravação.
+2. No fim, pare, toque em **•••**, **Compartilhar** e **Salvar em Arquivos**.
+3. No Pautas, toque em **Gravar com a tela apagada** e em **Enviar a gravação**. A pauta sai sozinha, em uma reunião só dela.
+
+**Com a tela ligada e este app aberto.** Toque em **Gravar** no começo e **Parar** no fim, com o **Não Perturbe** ligado. Depois, **Gerar pauta e demandas**.
+
+Nos dois casos dá para fechar o app enquanto a pauta é feita, e no fim **Compartilhar** por WhatsApp ou e-mail, ou baixar a planilha de demandas. O texto que o próprio Gravador transcreve também serve: use **Colar transcrição**.
 
 ## O que acontece quando algo dá errado
 

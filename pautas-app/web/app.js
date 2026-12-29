@@ -98,7 +98,7 @@ function renderTranscript() {
       </div>`).join("")
     : recording
       ? `<p class="empty">Gravando. O texto aparece aqui aos poucos, alguns minutos depois da fala.</p>`
-      : `<p class="empty">Toque em <b>Gravar</b> e deixe o iPhone no meio da mesa, com a tela ligada e este app aberto.</p>`;
+      : `<p class="empty">Para apagar a tela durante a reunião, use <b>Gravar com a tela apagada</b>. O botão <b>Gravar</b> daqui só funciona com a tela ligada e este app aberto.</p>`;
   if (nearBottom || recording) box.scrollTop = box.scrollHeight;
   renderAndamento();
 }
@@ -208,7 +208,7 @@ async function comecar() {
       if (gravador?.estado === "gravando") setStatus(`Gravando ${relogio((Date.now() - desde) / 1000)}`, true);
     },
     aoAlerta(t) { alerta("som", t); },
-    aoTela(ok) { alerta("tela", ok ? "" : "A tela pode apagar e parar a gravação. Em Ajustes › Tela e Brilho › Bloqueio Automático, escolha Nunca durante a reunião."); },
+    aoTela(ok) { alerta("tela", ok ? "" : "Se a tela apagar, esta gravação para. Para gravar com a tela apagada, use o app Gravador do iPhone."); },
   });
   $("#btn-record").disabled = true;
   try {
@@ -275,7 +275,9 @@ async function enviarArquivo(arq) {
         await new Promise((r) => setTimeout(r, 2000 * vez)); // a conexão caiu: continua do mesmo ponto
       }
     }
-    toast("Áudio enviado. A transcrição já começou.");
+    toast(await pedirPautaSozinha(m, n)
+      ? "Áudio enviado. A pauta sai sozinha quando o texto ficar pronto."
+      : "Áudio enviado. A transcrição já começou.", 5000);
   } catch (e) {
     if (e.codigo === 401) pedirEntrada();
     toast(`${e.message} Escolha o mesmo arquivo de novo para continuar o envio.`, 8000);
@@ -322,6 +324,19 @@ async function gerarPauta() {
     toast(e.message, 7000);
   } finally {
     btn.disabled = false;
+  }
+}
+
+/** Depois de um áudio pronto, pede a primeira pauta sem mais um toque. Se já houve uma, quem decide refazer é a pessoa. */
+async function pedirPautaSozinha(m, n) {
+  if (m.sit?.pauta || (recording && m === current)) return false;
+  try {
+    await enviarReuniao(m, true);
+    m.sit = await api(`reunioes/${m.id}/pauta`, { metodo: "POST", json: { espera: [n] } });
+    await guardar(m);
+    return true;
+  } catch {
+    return false; // o áudio já está no servidor; o botão de gerar continua valendo
   }
 }
 
@@ -604,6 +619,21 @@ $("#arquivo").addEventListener("change", (e) => {
   const arq = e.target.files[0];
   e.target.value = "";
   if (arq) enviarArquivo(arq);
+});
+$("#btn-tela-apagada").addEventListener("click", () => livre() && openDialog("#dlg-tela-apagada"));
+$("#gravacao").addEventListener("change", (e) => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  if (envio) return toast("Espere terminar o envio do outro áudio.");
+  closeDialogs();
+  // Cada gravação é uma reunião. O mesmo arquivo volta para a reunião em que o envio começou.
+  const marca = `${arq.name}|${arq.size}`;
+  const mesma = meetings.find((m) => m.arquivos?.[marca]);
+  const vazia = !current.segments.length && !current.demands.length && !current.sit?.partes.length && !Object.keys(current.arquivos || {}).length && !naFila;
+  current = mesma || (vazia ? current : newMeeting());
+  render();
+  enviarArquivo(arq);
 });
 $("#btn-colar").addEventListener("click", () => openDialog("#dlg-colar"));
 $("#btn-usar-texto").addEventListener("click", () => {
