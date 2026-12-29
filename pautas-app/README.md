@@ -1,51 +1,56 @@
-# Pautas: transcrição de reuniões presenciais
+# Pautas: grava a reunião e devolve o que ficou combinado
 
-Web app para iPhone (e computador) que funciona como os "leitores" de call, só que para reunião presencial: deixa o iPhone na mesa, ele transcreve tudo e, no fim, gera **resumo, pautas, decisões e demandas** (com responsável e prazo quando forem ditos).
+App web para iPhone (e computador). Você deixa o iPhone na mesa, ele grava, e no fim saem **resumo, pautas, decisões, demandas** (com responsável e prazo, quando foram ditos) e **pendências**.
 
-- **Transcrição:** reconhecimento de voz do próprio navegador (Safari no iPhone). Grátis, precisa de internet.
-- **Pauta e demandas:** Claude Haiku 5.5 pela API da Anthropic. Custa frações de centavo por reunião. É opcional: sem chave, o app transcreve, marca demandas e exporta do mesmo jeito.
-- Tudo fica salvo **só no aparelho**: reuniões e chave da API. Não há servidor nem banco de dados.
+Avise as pessoas da reunião de que ela está sendo gravada.
 
-## 1. Hospedar
+## Como usar
 
-Suba **todos os arquivos desta pasta** (incluindo `vendor/`) para qualquer hospedagem de site estático. Exige **HTTPS**, porque sem isso o iPhone não libera o microfone.
+1. **Gravar** no começo, **Parar** no fim. Deixe a **tela ligada**, o app **aberto** e o **Não Perturbe** ligado.
+2. **Gerar pauta e demandas**. Pode fechar o app: ela fica pronta no servidor.
+3. **Compartilhar** por WhatsApp ou e-mail, ou baixar a planilha de demandas.
 
-Não há etapa de build: são arquivos prontos (`index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, ícones e `vendor/anthropic-sdk.js`).
+**Reunião longa, ou se você vai usar o iPhone durante ela:** grave no app **Gravador** do iPhone, que continua quando você usa outro app (desde que ele não toque som). Depois compartilhe a gravação, escolha **Salvar em Arquivos** e, no Pautas, toque em **Enviar áudio pronto**. No iPhone 12 ou mais novo o Gravador também transcreve sozinho: dá para copiar o texto e usar **Colar transcrição**.
 
-Ao publicar uma versão nova, aumente o número em `pautas-v2` no `sw.js` (para `pautas-v3`, e assim por diante), para o iPhone baixar a atualização.
+## O que acontece quando algo dá errado
 
-## 2. Instalar no iPhone
+| Situação | O que o app faz |
+| --- | --- |
+| Tela apagou, ligação, troca de app | O iOS corta o microfone de páginas web. O que já foi gravado está salvo; ao voltar, a gravação recomeça sozinha e o texto mostra o horário em que pode faltar som. |
+| App fechou ou o iPhone reiniciou | Perde no máximo os últimos 4 segundos antes da queda. O resto é recuperado ao abrir o app. |
+| Sem internet | Grava normalmente. O áudio espera no aparelho e segue quando a conexão voltar. |
+| Servidor parou no meio | O envio continua do ponto em que estava, e a transcrição volta para a fila. |
+| Microfone tampado | Aviso vermelho depois de 15 segundos de silêncio total. |
 
-1. Abra o endereço no **Safari**.
-2. Toque em **Compartilhar** (quadrado com seta) e depois em **Adicionar à Tela de Início**.
-3. Abra pelo ícone **Pautas**.
-4. Na primeira gravação, permita o microfone e o reconhecimento de fala.
+## Onde ficam os dados
 
-## 3. Chave da API do Claude (para o botão "Gerar pauta")
+- **Áudio:** no aparelho, até você apagar. No servidor, só até ser transcrito.
+- **Texto e pautas:** no aparelho e no seu servidor.
+- **Transcrição:** feita no próprio servidor (Whisper small). O áudio não vai para nenhuma empresa.
+- **Pauta:** o texto da reunião vai para a API do Claude. A chave fica só no servidor, no `.env`, e nunca chega ao navegador.
 
-1. Entre em **console.anthropic.com** e coloque créditos em *Billing*. A API é cobrada separado da assinatura do claude.ai. Os planos Max, Ultra e Team incluem créditos mensais de API, que você ativa em claude.ai › Configurações › Cobrança.
-2. Crie uma chave em *API Keys*. Dica: crie um *workspace* só para este app, com limite de gasto mensal baixo (ex.: US$ 5).
-3. No app, toque em **⚙**, cole a chave e salve.
+## Publicar
 
-A chave fica guardada só no navegador do aparelho e vai direto para a API da Anthropic. **Não coloque a chave no código nem no repositório.** Este formato serve para uso pessoal. Para outras pessoas usarem, o certo é um pequeno servidor que guarde a chave.
+Servidor com Docker e o Caddy em contêiner, na rede `proxy`.
 
-## 4. Usar na reunião
+1. No DNS, crie o registro **A** do endereço apontando para o servidor (na Cloudflare, em **Somente DNS**).
+2. No servidor:
+   ```bash
+   git clone --branch app-reunioes --single-branch https://github.com/raysouzaa/raysouzaa.git ~/apps/pautas
+   cd ~/apps/pautas/pautas-app
+   ./servidor/publicar.sh reunioes.vyrasolutions.com.br
+   ```
+3. Veja a senha do app com `grep APP_SENHA .env`.
+4. Crie uma chave em platform.claude.com, num *workspace* só para este app e com limite de gasto baixo, e guarde-a com `./servidor/chave.sh`.
+5. No iPhone, abra o endereço no **Safari**, toque em **Compartilhar** e em **Adicionar à Tela de Início**.
 
-- **Gravar / Parar**: liga a transcrição. Deixe o iPhone no meio da mesa, com a **tela ligada** e o app **aberto**. Se a tela bloquear ou você trocar de app, a gravação pausa. O app tenta manter a tela acesa sozinho; se não conseguir, ajuste em Ajustes › Tela e Brilho › Bloqueio Automático.
-- Você não precisa fazer mais nada durante a reunião. Se quiser garantir que algo vire demanda, toque em **★ Marcar demanda** (pega a última frase) ou em **+ demanda** em qualquer fala.
-- Frases com palavras como "precisa", "até sexta" ou "fica com" aparecem **destacadas em amarelo**. A lista de palavras pode ser editada em ⚙.
-- **Finalizar…**
-  - **✨ Gerar pauta e demandas**: envia a transcrição ao Claude e recebe resumo, pautas, decisões, demandas e pendências.
-  - **Compartilhar**: abre o menu do iPhone (WhatsApp, e-mail…).
-  - **Baixar demandas (CSV)**: abre no Excel ou no Google Planilhas.
-- **☰**: histórico das reuniões salvas no aparelho.
+Para atualizar: `git pull` e o mesmo `./servidor/publicar.sh …`. Ao mudar algo em `web/`, aumente o número em `sw.js`.
 
-## Limites conhecidos
+Trocar a `APP_SENHA` no `.env` (e rodar `docker compose up -d`) desconecta todos os aparelhos.
 
-- O app não identifica quem está falando. Responsáveis só aparecem nas demandas quando o nome é dito na conversa ("o Bruno fica com isso").
-- A qualidade depende do microfone e do barulho da sala. Um microfone de mesa ou lapela ajuda muito.
-- O Safari reinicia o reconhecimento a cada pausa longa. O app religa sozinho, mas uma palavra ou outra pode se perder na troca.
+## Peças
 
-## Custo estimado
+- `web/`: o app. `gravador.js` grava, `deposito.js` guarda no aparelho, `nuvem.js` envia, `app.js` cuida das telas.
+- `servidor/`: `servidor.py` (HTTP, banco SQLite e filas), `transcritor.py` (Whisper), `pauta.py` (Claude).
 
-Uma reunião de 1 hora gera uns 15 mil tokens de texto. Com o Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada e US$ 0,50 por milhão de saída), isso dá menos de US$ 0,01 por reunião.
+A transcrição leva mais ou menos metade do tempo do áudio, com 2 processadores. Numa reunião gravada pelo app ela anda junto com a reunião.

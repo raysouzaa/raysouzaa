@@ -131,3 +131,11 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
   background: #111827; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px;
   max-width: calc(100% - 32px); text-align: center;
 }
+
+.alerta { background: var(--rec); color: #fff; border-radius: var(--radius); padding: 14px; font-weight: 600; white-space: pre-line; }
+.nivel { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin-top: 10px; }
+.nivel span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .15s linear; }
+.seg.falha { background: none; border-left-color: var(--rec); color: var(--danger); font-size: 14px; }
+.entradas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.entradas .btn { flex: 1; text-align: center; font-size: 14px; }
+[hidden] { display: none !important; }

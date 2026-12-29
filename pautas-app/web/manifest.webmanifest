@@ -1,7 +1,7 @@
 {
   "name": "Pautas de Reunião",
   "short_name": "Pautas",
-  "description": "Transcreve reuniões presenciais e gera pautas e demandas.",
+  "description": "Grava reuniões e gera pautas, decisões e demandas.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

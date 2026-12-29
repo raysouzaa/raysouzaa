@@ -1,0 +1,37 @@
+name: pautas
+
+services:
+  app:
+    build: .
+    image: pautas-app
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # O servidor é dividido com outros sites: a transcrição usa no máximo isto e cede a vez a eles.
+    mem_limit: 2500m
+    cpus: ${CPUS:-2}
+    cpu_shares: 256
+    pids_limit: 200
+    environment:
+      TZ: America/Belem
+      FIOS: ${CPUS:-2}
+      APP_SENHA: ${APP_SENHA:?preencha APP_SENHA no .env}
+      SESSAO_SEGREDO: ${SESSAO_SEGREDO:?preencha SESSAO_SEGREDO no .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODELO: ${MODELO:-}
+    volumes:
+      - dados:/dados
+    # Sem "ports": só o Caddy alcança o app, pela rede dele.
+    networks:
+      proxy:
+        aliases: [pautas-app]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  dados:

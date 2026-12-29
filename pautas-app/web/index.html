@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pautas</title>
-  <meta name="description" content="Transcreve reuniões presenciais e gera pautas e demandas.">
+  <meta name="description" content="Grava reuniões e gera pautas, decisões e demandas.">
   <meta name="theme-color" content="#111827">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -24,6 +24,7 @@
 
   <!-- Tela: reunião -->
   <main id="view-meeting" class="view">
+    <div id="alerta" class="alerta" role="alert" hidden></div>
     <section class="card">
       <input id="meeting-name" class="input" placeholder="Nome da reunião (ex.: Reunião de obra)" autocomplete="off">
     </section>
@@ -34,12 +35,19 @@
         <span id="status" class="status">Parado</span>
       </div>
       <div id="transcript" class="transcript" aria-live="polite">
-        <p class="empty">Toque em <b>Gravar</b> e deixe o iPhone no meio da mesa.</p>
+        <p class="empty">Carregando…</p>
       </div>
+      <div id="nivel" class="nivel" hidden><span></span></div>
+      <p id="andamento" class="hint" hidden></p>
       <form id="manual-form" class="manual">
         <input id="manual-input" class="input" placeholder="Digitar uma fala ou anotação…" autocomplete="off">
         <button class="btn small" type="submit">Adicionar</button>
       </form>
+      <div class="entradas">
+        <label class="btn small" for="arquivo">Enviar áudio pronto</label>
+        <input id="arquivo" type="file" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac,.ogg,.opus,.webm" hidden>
+        <button class="btn small" id="btn-colar">Colar transcrição</button>
+      </div>
     </section>
 
     <section class="card">
@@ -48,7 +56,7 @@
         <span class="hint" id="demand-count">0</span>
       </div>
       <ul id="demands" class="demands"></ul>
-      <p class="hint" id="demands-empty">No fim, toque em <b>Finalizar… › Gerar pauta</b> e as demandas aparecem aqui sozinhas. Se quiser garantir alguma, toque em <b>★ Marcar demanda</b> na hora.</p>
+      <p class="hint" id="demands-empty">No fim, toque em <b>Gerar pauta e demandas</b> e as demandas aparecem aqui sozinhas. Se quiser garantir alguma, toque em <b>★ Marcar demanda</b> na hora.</p>
     </section>
 
     <section class="card" id="result-card" hidden>
@@ -69,10 +77,13 @@
   <!-- Menu de finalizar -->
   <dialog id="dlg-more" class="sheet">
     <h2>Finalizar reunião</h2>
-    <button class="btn block primary" id="btn-ai">✨ Gerar pauta e demandas (Claude)</button>
+    <button class="btn block primary" id="btn-ai">✨ Gerar pauta e demandas</button>
+    <p class="hint" id="dica-ai"></p>
     <button class="btn block" id="btn-share">Compartilhar (WhatsApp, e-mail…)</button>
     <button class="btn block" id="btn-copy">Copiar texto</button>
     <button class="btn block" id="btn-csv">Baixar demandas (planilha CSV)</button>
+    <button class="btn block" id="btn-audio">Guardar o áudio (Arquivos, AirDrop…)</button>
+    <button class="btn block" id="btn-apagar-audio">Apagar só o áudio deste aparelho</button>
     <button class="btn block" id="btn-new">Nova reunião</button>
     <button class="btn block danger" id="btn-delete">Apagar esta reunião</button>
     <button class="btn block ghost" data-close>Fechar</button>
@@ -88,13 +99,31 @@
   <!-- Configurações -->
   <dialog id="dlg-settings" class="sheet">
     <h2>Configurações</h2>
-    <label class="label" for="api-key">Chave da API do Claude</label>
-    <input id="api-key" class="input" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <p class="hint">Fica salva só neste aparelho. Crie em console.anthropic.com → API Keys. Sem chave, o app transcreve e exporta normalmente; só o botão "Gerar pauta" precisa dela.</p>
     <label class="label" for="keywords">Palavras que indicam demanda</label>
     <textarea id="keywords" class="input" rows="3"></textarea>
     <button class="btn block primary" id="btn-save-settings">Salvar</button>
     <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <!-- Colar uma transcrição pronta -->
+  <dialog id="dlg-colar" class="sheet">
+    <h2>Colar transcrição</h2>
+    <p class="hint">Serve para o texto que o app Gravador do iPhone faz sozinho: abra a gravação, toque em ••• e em <b>Copiar Transcrição</b>.</p>
+    <textarea id="texto-colado" class="input" rows="8" placeholder="Cole aqui"></textarea>
+    <button class="btn block primary" id="btn-usar-texto">Usar este texto</button>
+    <button class="btn block ghost" data-close>Fechar</button>
+  </dialog>
+
+  <!-- Entrada -->
+  <dialog id="dlg-entrar" class="sheet">
+    <h2>Entrar</h2>
+    <p class="hint">A senha é pedida uma vez por aparelho. A gravação funciona mesmo sem entrar: o áudio fica guardado aqui e segue quando você entrar.</p>
+    <form id="form-entrar">
+      <input type="text" name="usuario" value="pautas" autocomplete="username" hidden>
+      <input id="senha" class="input" type="password" autocomplete="current-password" placeholder="Senha" required>
+      <button class="btn block primary" type="submit">Entrar</button>
+    </form>
+    <button class="btn block ghost" data-close>Agora não</button>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
