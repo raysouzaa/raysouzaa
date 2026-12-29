@@ -6,6 +6,14 @@ set -euo pipefail
 
 parar() { echo "PARADO: $*" >&2; exit 1; }
 
+# Um código de resposta por site que o Caddy atende, para comparar antes e depois.
+sites() {
+  local e
+  for e in $(grep -oE '^[a-z0-9.-]+\.[a-z]+' "$1" | sort -u); do
+    [ "$e" = "$2" ] || echo "$e $(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "https://$e/" || true)"
+  done
+}
+
 principal() {
   local endereco="${1:-}" proxy="${PROXY:-$HOME/apps/proxy}"
   [[ "$endereco" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || parar "diga o endereço, por exemplo: $0 reunioes.vyrasolutions.com.br"
@@ -42,7 +50,18 @@ principal() {
     || parar "o app subiu, mas o Caddy não o alcança."
   echo "App no ar por dentro."
 
-  # 4. Endereço
+  # 4. Endereço. Só depois que o DNS apontar para cá, senão o HTTPS não sai.
+  local aponta aqui
+  aponta="$(getent ahostsv4 "$endereco" | awk 'NR==1 {print $1}' || true)"
+  aqui="$(hostname -I)"
+  if [[ " $aqui " != *" ${aponta:-nenhum} "* ]]; then
+    echo "FALTA O DNS: $endereco $([ -n "$aponta" ] && echo "aponta para $aponta, e não para cá" || echo "ainda não existe")."
+    echo "O app já está no ar por dentro e o Caddy não foi mexido. Crie o registro A e rode este comando de novo."
+    return 0
+  fi
+
+  local antes depois
+  antes="$(sites "$proxy/Caddyfile" "$endereco")"
   if grep -qF "$endereco {" "$proxy/Caddyfile"; then
     echo "O Caddy já conhece $endereco."
   else
@@ -56,6 +75,15 @@ principal() {
       parar "o Caddy recusou a configuração. Voltei o Caddyfile de antes; os outros sites não mudaram."
     fi
     echo "Endereço incluído no Caddy. Cópia do anterior: $copia"
+    sleep 3
+    depois="$(sites "$proxy/Caddyfile" "$endereco")"
+    echo "Outros sites agora:"; echo "$depois"
+    if [ "$antes" != "$depois" ]; then
+      cat "$copia" > "$proxy/Caddyfile"
+      (cd "$proxy" && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile) || true
+      echo "Antes:"; echo "$antes"
+      parar "um dos outros sites respondeu diferente. Voltei o Caddyfile de antes."
+    fi
   fi
 
   for _ in $(seq 20); do
