@@ -32,6 +32,8 @@ MAX_PEDACO = 16 * 1024 * 1024
 MAX_AUDIO = 1024 * 1024 * 1024
 LIVRE_MINIMO = 3 * 1024 * 1024 * 1024  # o disco é dividido com outros sites
 ABANDONADO = 2 * 86400
+AO_VIVO_CADA = int(os.environ.get("AO_VIVO_CADA") or 50)  # segundos entre uma descrição e outra
+AO_VIVO_ATE = 900  # gravação que chega mais tarde que isto não é mais ao vivo
 
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".webmanifest": "application/manifest+json", ".png": "image/png"}
@@ -64,6 +66,7 @@ def abrir_banco():
             estado TEXT NOT NULL, tamanho INTEGER NOT NULL DEFAULT 0, duracao REAL, trechos TEXT, erro TEXT,
             mexida INTEGER NOT NULL, PRIMARY KEY (reuniao, n));
         CREATE TABLE IF NOT EXISTS pautas (reuniao TEXT PRIMARY KEY, estado TEXT NOT NULL, espera TEXT, resultado TEXT, erro TEXT, em INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS aovivo (reuniao TEXT PRIMARY KEY, resultado TEXT, vistas TEXT NOT NULL, erro TEXT, em INTEGER NOT NULL);
     """)
     # O que estava no meio quando o servidor parou volta para a fila.
     b.execute("UPDATE partes SET estado = 'fila' WHERE estado = 'transcrevendo'")
@@ -108,7 +111,9 @@ def situacao(reuniao):
     g = ler("SELECT * FROM pautas WHERE reuniao = ?", reuniao)
     feita = g and {"estado": g[0]["estado"], "erro": g[0]["erro"], "em": g[0]["em"],
                    "resultado": json.loads(g[0]["resultado"]) if g[0]["resultado"] else None}
-    return {"partes": partes, "pauta": feita or None}
+    v = ler("SELECT * FROM aovivo WHERE reuniao = ?", reuniao)
+    vivo = v and {"erro": v[0]["erro"], "em": v[0]["em"], **json.loads(v[0]["resultado"] or "{}")}
+    return {"partes": partes, "pauta": feita or None, "aovivo": vivo or None}
 
 
 # ---------- trabalho em segundo plano ----------
@@ -157,6 +162,47 @@ def gerar_proxima():
     return False
 
 
+def acompanhar_proxima():
+    """Descreve a reunião que está sendo gravada agora, a cada trecho transcrito. Se falhar, a gravação e a pauta seguem iguais."""
+    for r in ler("SELECT DISTINCT reuniao FROM partes WHERE tipo = 'gravacao' AND estado = 'pronta' AND inicio > ?", agora() - AO_VIVO_ATE * 1000):
+        rid = r["reuniao"]
+        partes = ler("SELECT * FROM partes WHERE reuniao = ? AND estado = 'pronta' ORDER BY inicio, n", rid)
+        g = ler("SELECT estado, em FROM pautas WHERE reuniao = ?", rid)
+        # A reunião acabou: daqui em diante quem fala é a pauta. Se a gravação continuar depois, a descrição volta.
+        if g and (g[0]["estado"] in ("aguardando", "gerando") or g[0]["em"] > partes[-1]["inicio"]):
+            continue
+        v = ler("SELECT * FROM aovivo WHERE reuniao = ?", rid)
+        vistas = json.loads(v[0]["vistas"]) if v else []
+        antes = json.loads(v[0]["resultado"] or "null") if v else None
+        antes = antes or {"agora": "", "linhas": [], "demandas": []}
+        if v and agora() - v[0]["em"] < (300 if v[0]["erro"] else AO_VIVO_CADA) * 1000:
+            continue
+        falas = lambda p: [(p["inicio"] + t["s"] * 1000, t["texto"]) for t in json.loads(p["trechos"] or "[]")]
+        novas = [x for p in partes if p["n"] not in vistas for x in falas(p)]
+        if not novas:
+            continue
+        passadas = " ".join(t for p in partes if p["n"] in vistas for _, t in falas(p))
+        doc = ler("SELECT doc FROM reunioes WHERE id = ? AND apagada = 0", rid)
+        if not doc:
+            continue
+        try:
+            f = pauta.acompanhar(json.loads(doc[0]["doc"] or "{}").get("name"), antes, passadas[-600:],
+                                 [f"[{pauta.quando(t)}] {x}" for t, x in novas])
+            feito = {"agora": f["agora"], "demandas": f["demandas"],
+                     "linhas": antes["linhas"] + [{"t": novas[0][0], "texto": x} for x in f["novidades"]]}
+            erro, vistas = None, [p["n"] for p in partes]
+        except Exception as e:
+            if not isinstance(e, pauta.Falha):
+                traceback.print_exc()
+            feito, erro = antes, str(e) if isinstance(e, pauta.Falha) else "Não consegui descrever este trecho."
+        with trava:
+            if ler("SELECT 1 FROM reunioes WHERE id = ? AND apagada = 0", rid):  # pode ter sido apagada enquanto isso
+                gravar("INSERT INTO aovivo (reuniao, resultado, vistas, erro, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (reuniao) DO UPDATE SET resultado = excluded.resultado, vistas = excluded.vistas, erro = excluded.erro, em = excluded.em",
+                       rid, json.dumps(feito, ensure_ascii=False), json.dumps(vistas), erro, agora())
+        return True
+    return False
+
+
 def limpar_abandonados():
     """Envio que parou no meio e nunca voltou: vira erro, para não segurar a pauta nem o disco."""
     limite = agora() - ABANDONADO * 1000
@@ -190,9 +236,10 @@ def trabalhar(criar_transcritor):
             return gerar_proxima()
         repetir(passo, "pauta")
 
-    # Separadas: uma transcrição longa não segura a pauta de outra reunião.
+    # Separadas: uma transcrição longa não segura a pauta de outra reunião, nem a pauta segura a descrição ao vivo.
     threading.Thread(target=transcricao, daemon=True).start()
     threading.Thread(target=pautas, daemon=True).start()
+    threading.Thread(target=lambda: repetir(acompanhar_proxima, "descrição ao vivo"), daemon=True).start()
 
 
 # ---------- entrada ----------
@@ -365,6 +412,7 @@ class Pedido(BaseHTTPRequestHandler):
                 apagar_audio(rid, p["n"])
             gravar("DELETE FROM partes WHERE reuniao = ?", rid)
             gravar("DELETE FROM pautas WHERE reuniao = ?", rid)
+            gravar("DELETE FROM aovivo WHERE reuniao = ?", rid)
             # Fica só a marca de apagada, para os outros aparelhos apagarem também.
             gravar("INSERT INTO reunioes (id, doc, atualizado, apagada) VALUES (?, NULL, ?, 1) ON CONFLICT (id) DO UPDATE SET doc = NULL, apagada = 1, atualizado = excluded.atualizado",
                    rid, agora())

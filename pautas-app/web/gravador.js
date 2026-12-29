@@ -3,9 +3,15 @@
 // e a gravação recomeça sozinha assim que o iPhone deixar.
 import * as deposito from "./deposito.js";
 
-const MINUTOS_POR_PARTE = 3;
+// Partes curtas: o texto e a descrição aparecem enquanto a reunião acontece.
+const MINUTOS_POR_PARTE = 0.75;
+const ESPERA_PAUSA_MS = 12000; // passou da hora de trocar: espera até isto por uma pausa na fala
 const PEDACO_MS = 4000;
+const CONGELOU_MS = 10000; // tanto tempo sem som chegar: o aparelho parou a página
 const FORMATOS = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
+
+export const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const APARELHO = IOS ? "iPhone" : "computador";
 
 export const temGravador = () => !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
 
@@ -26,7 +32,7 @@ export class Gravador {
     this.ligado = true;
     this.novaParte();
     this.mudar("gravando");
-    this.ultimoDado = this.ultimoTique = Date.now();
+    this.ultimoDado = Date.now();
     this.relogio = setInterval(() => this.tique(), 1000);
     this.aoVoltar = () => { if (document.visibilityState === "visible") { this.acenderTela(); this.tique(); } };
     document.addEventListener("visibilitychange", this.aoVoltar);
@@ -41,10 +47,10 @@ export class Gravador {
     this.soltarMicrofone();
     this.fluxo = fluxo;
     const faixa = fluxo.getAudioTracks()[0];
-    faixa.onended = () => { if (this.fluxo === fluxo) this.interromper("o iPhone desligou o microfone"); };
+    faixa.onended = () => { if (this.fluxo === fluxo) this.interromper(`o ${APARELHO} desligou o microfone`); };
     faixa.onmute = () => {
       // O iOS silencia o microfone durante uma ligação ou quando o app sai da frente.
-      setTimeout(() => { if (this.fluxo === fluxo && faixa.muted) this.interromper("o iPhone silenciou o microfone"); }, 1500);
+      setTimeout(() => { if (this.fluxo === fluxo && faixa.muted) this.interromper(`o ${APARELHO} silenciou o microfone`); }, 1500);
     };
     this.medir(fluxo);
   }
@@ -62,8 +68,12 @@ export class Gravador {
     const g = { mr, parte, i: 0, fila: deposito.guardar("partes", parte).catch(() => {}) };
     g.fim = new Promise((r) => (g.acabou = r));
     mr.ondataavailable = (e) => {
-      if (this.atual === g) this.ultimoDado = Date.now();
       if (e.data.size) this.salvar(g, g.i++, e.data);
+      if (this.atual !== g) return;
+      const vazio = Date.now() - this.ultimoDado;
+      if (this.estado === "gravando" && vazio > CONGELOU_MS) return this.interromper("a tela apagou ou o app saiu da frente");
+      this.ultimoDado = Date.now();
+      this.tique(); // com a aba atrás de outra janela, o navegador atrasa os relógios, mas não o som
     };
     mr.onerror = () => { if (this.atual === g) this.interromper("a gravação falhou"); };
     mr.onstop = async () => {
@@ -98,7 +108,7 @@ export class Gravador {
         await deposito.guardar("pedacos", this.memoria[0]);
         this.memoria.shift();
       } catch {
-        this.avisos.aoAlerta?.("O iPhone está sem espaço e não consegui guardar o som. Libere espaço sem fechar este app.");
+        this.avisos.aoAlerta?.(`O ${APARELHO} está sem espaço e não consegui guardar o som. Libere espaço sem fechar este app.`);
         return;
       }
     }
@@ -116,20 +126,18 @@ export class Gravador {
 
   tique() {
     const agora = Date.now();
-    const parado = agora - this.ultimoTique; // o iOS congela a página com a tela apagada
-    this.ultimoTique = agora;
     if (!this.ligado) return;
     if (this.memoria.length) this.esvaziarMemoria();
     if (this.estado === "interrompido") return this.retomar();
-    if (parado > 10000) return this.interromper("a tela apagou ou o app saiu da frente", agora - parado);
-    if (agora - this.ultimoDado > PEDACO_MS * 4) return this.interromper("o som parou de chegar");
-    if (agora - this.atual.parte.inicio > MINUTOS_POR_PARTE * 60000) this.trocarParte();
+    // Conta pelo som que chega, e não pelo relógio: numa aba escondida o relógio atrasa e a gravação segue boa.
+    if (agora - this.ultimoDado > CONGELOU_MS) return this.interromper("o som parou de chegar");
+    const passou = agora - this.atual.parte.inicio - MINUTOS_POR_PARTE * 60000;
+    if (passou > 0 && (this.quieto || passou > ESPERA_PAUSA_MS)) this.trocarParte();
   }
 
-  interromper(motivo, desde = Infinity) {
+  interromper(motivo) {
     if (!this.ligado || this.estado === "interrompido") return;
-    // Ao descongelar, um pedaço antigo pode chegar antes do tique e parecer som novo: vale o momento mais cedo.
-    this.buraco = Math.min(this.ultimoDado, desde);
+    this.buraco = this.ultimoDado;
     this.mudar("interrompido", motivo);
     this.fecharAtual();
     this.soltarMicrofone();
@@ -143,13 +151,14 @@ export class Gravador {
   }
 
   async retomar() {
-    if (this.retomando || !this.ligado || document.visibilityState !== "visible") return;
+    if (this.retomando || !this.ligado) return;
+    if (IOS && document.visibilityState !== "visible") return; // o iOS só devolve o microfone com o app na frente
     this.retomando = true;
     try {
       await this.pedirMicrofone();
       if (!this.ligado) return this.soltarMicrofone();
       this.novaParte();
-      this.ultimoDado = this.ultimoTique = Date.now();
+      this.ultimoDado = Date.now();
       this.avisos.aoFalhar?.(this.buraco, Date.now());
       this.mudar("gravando");
       this.acenderTela();
@@ -196,12 +205,14 @@ export class Gravador {
       analisador.fftSize = 1024;
       this.contexto.createMediaStreamSource(fluxo).connect(analisador);
       const dados = new Float32Array(analisador.fftSize);
-      let mudoDesde = Date.now(), avisou = false;
+      let mudoDesde = Date.now(), avisou = false, media = 0;
       const ler = () => {
         if (this.fluxo !== fluxo) { if (avisou) this.avisos.aoAlerta?.(""); return; }
         analisador.getFloatTimeDomainData(dados);
         const forca = Math.sqrt(dados.reduce((a, x) => a + x * x, 0) / dados.length);
         this.avisos.aoNivel?.(Math.min(1, forca * 12));
+        media += (forca - media) * 0.02;
+        this.quieto = forca < media * 0.4; // pausa na fala: boa hora para trocar de parte sem cortar palavra
         if (forca > 0.0005) {
           mudoDesde = Date.now();
           if (avisou) { avisou = false; this.avisos.aoAlerta?.(""); }

@@ -12,7 +12,9 @@ Avise as pessoas da reunião de que ela está sendo gravada.
 2. No fim, pare, toque em **•••**, **Compartilhar** e **Salvar em Arquivos**.
 3. No Pautas, toque em **Gravar com a tela apagada** e em **Enviar a gravação**. A pauta sai sozinha, em uma reunião só dela.
 
-**Com a tela ligada e este app aberto.** Toque em **Gravar** no começo e **Parar** no fim, com o **Não Perturbe** ligado. Depois, **Gerar pauta e demandas**.
+**No computador.** Abra o Pautas no navegador, toque em **Gravar** e permita o microfone. Pode usar outras janelas; só não feche a aba nem a tampa, e deixe na tomada. Numa chamada (WhatsApp, Meet), use o alto-falante: com fone, o microfone só ouve você. No iPhone, este mesmo botão só funciona com a tela ligada e o app aberto.
+
+**Durante a gravação**, o quadro **Acontecendo agora** descreve o assunto do momento, o que já aconteceu e as demandas até ali. Ele começa cerca de um minuto depois do início e se atualiza a cada minuto. **Ao parar**, a pauta e o planejamento saem sozinhos: etapas em ordem, com responsável e prazo. O que não foi dito na reunião, mas falta para o plano funcionar, aparece marcado como **sugestão**.
 
 Nos dois casos dá para fechar o app enquanto a pauta é feita, e no fim **Compartilhar** por WhatsApp ou e-mail, ou baixar a planilha de demandas. O texto que o próprio Gravador transcreve também serve: use **Colar transcrição**.
 
@@ -23,6 +25,8 @@ Nos dois casos dá para fechar o app enquanto a pauta é feita, e no fim **Compa
 | Tela apagou, ligação, troca de app | O iOS corta o microfone de páginas web. O que já foi gravado está salvo; ao voltar, a gravação recomeça sozinha e o texto mostra o horário em que pode faltar som. |
 | App fechou ou o iPhone reiniciou | Perde no máximo os últimos 4 segundos antes da queda. O resto é recuperado ao abrir o app. |
 | Sem internet | Grava normalmente. O áudio espera no aparelho e segue quando a conexão voltar. |
+| Aba atrás de outra janela (computador) | Continua gravando. |
+| Acabaram os créditos da API do Claude | A descrição e a pauta param; a gravação e a transcrição seguem. Depois, toque em **Finalizar…** e em **Gerar pauta e planejamento**. |
 | Servidor parou no meio | O envio continua do ponto em que estava, e a transcrição volta para a fila. |
 | Microfone tampado | Aviso vermelho depois de 15 segundos de silêncio total. |
 
@@ -31,7 +35,7 @@ Nos dois casos dá para fechar o app enquanto a pauta é feita, e no fim **Compa
 - **Áudio:** no aparelho, até você apagar. No servidor, só até ser transcrito.
 - **Texto e pautas:** no aparelho e no seu servidor.
 - **Transcrição:** feita no próprio servidor (Whisper small). O áudio não vai para nenhuma empresa.
-- **Pauta:** o texto da reunião vai para a API do Claude. A chave fica só no servidor, no `.env`, e nunca chega ao navegador.
+- **Descrição ao vivo, pauta e planejamento:** o texto da reunião vai para a API do Claude, durante e depois da gravação. A chave fica só no servidor, no `.env`, e nunca chega ao navegador.
 
 ## Publicar
 

@@ -2,7 +2,7 @@
 // Este arquivo cuida das telas. A gravação está em gravador.js, o que fica no aparelho em
 // deposito.js e a conversa com o servidor em nuvem.js.
 import * as deposito from "./deposito.js";
-import { Gravador, recuperar, temGravador } from "./gravador.js";
+import { Gravador, IOS, recuperar, temGravador } from "./gravador.js";
 import { api, enviarAudio, enviarPendentes } from "./nuvem.js";
 
 const DEFAULT_KEYWORDS =
@@ -81,6 +81,7 @@ function render() {
   $("#title").textContent = current.name || "Pautas";
   renderTranscript();
   renderDemands();
+  renderVivo();
   renderResult();
 }
 
@@ -97,8 +98,10 @@ function renderTranscript() {
         <button class="seg-act" data-demand-from="${esc(s.id)}">+ demanda</button>
       </div>`).join("")
     : recording
-      ? `<p class="empty">Gravando. O texto aparece aqui aos poucos, alguns minutos depois da fala.</p>`
-      : `<p class="empty">Para apagar a tela durante a reunião, use <b>Gravar com a tela apagada</b>. O botão <b>Gravar</b> daqui só funciona com a tela ligada e este app aberto.</p>`;
+      ? `<p class="empty">Gravando. O texto aparece aqui aos poucos, cerca de um minuto depois da fala.</p>`
+      : IOS
+        ? `<p class="empty">Para apagar a tela durante a reunião, use <b>Gravar com a tela apagada</b>. O botão <b>Gravar</b> daqui só funciona com a tela ligada e este app aberto.</p>`
+        : `<p class="empty">Toque em <b>Gravar</b> e deixe o computador perto de quem fala. Pode usar outras janelas; só não feche esta aba nem a tampa. Numa chamada, use o alto-falante: com fone, o microfone só ouve você.</p>`;
   if (nearBottom || recording) box.scrollTop = box.scrollHeight;
   renderAndamento();
 }
@@ -117,7 +120,8 @@ async function renderAndamento() {
   if (naFila) frases.push(`${naFila} ${naFila > 1 ? "áudios guardados" : "áudio guardado"} no aparelho, esperando ${entrou ? "conexão para enviar" : "você entrar"}.`);
   const t = conta(["fila", "transcrevendo"]);
   if (t) frases.push(`Transcrevendo ${t} ${t > 1 ? "áudios" : "áudio"}…${recording ? "" : " Pode fechar o app."}`);
-  if (["aguardando", "gerando"].includes(m.sit?.pauta?.estado)) frases.push(t || naFila ? "A pauta sai assim que o texto ficar pronto." : "Gerando a pauta…");
+  if (m.querPauta && !naFila) frases.push("Pedindo a pauta e o planejamento…");
+  if (["aguardando", "gerando"].includes(m.sit?.pauta?.estado)) frases.push(t || naFila ? "A pauta e o planejamento saem assim que o texto ficar pronto." : "Fazendo a pauta e o planejamento…");
   const el = $("#andamento");
   el.hidden = !frases.length && !conta(["erro"]);
   el.textContent = frases.join(" ");
@@ -141,6 +145,22 @@ function renderDemands() {
     </li>`).join("");
 }
 
+const quem = (e) => [e.responsavel && `resp.: ${e.responsavel}`, e.prazo && `prazo: ${e.prazo}`].filter(Boolean).join(" · ");
+
+// O que o servidor vai descrevendo enquanto a reunião acontece.
+function renderVivo() {
+  const v = current.sit?.aovivo;
+  const pronta = current.sit?.pauta?.estado === "pronta" && !recording;
+  $("#vivo-card").hidden = !recording && (!v?.linhas?.length || pronta);
+  if ($("#vivo-card").hidden) return;
+  $("#vivo-titulo").textContent = recording ? "Acontecendo agora" : "O que aconteceu";
+  $("#vivo-agora").textContent = v?.agora || (recording ? "Ouvindo. A descrição começa depois do primeiro minuto de conversa." : "");
+  $("#vivo-linhas").innerHTML = (v?.linhas || []).map((x) => `<li><small>${hhmm(x.t)}</small> ${esc(x.texto)}</li>`).join("");
+  $("#vivo-linhas").scrollTop = 1e6;
+  $("#vivo-demandas").innerHTML = (v?.demandas?.length ? `<p class="hint">Demandas até agora</p><ul>${v.demandas.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : "")
+    + (v?.erro ? `<p class="hint">A descrição parou: ${esc(v.erro)} A gravação continua.</p>` : "");
+}
+
 function renderResult() {
   const r = current.sit?.pauta?.resultado;
   $("#result-card").hidden = !r;
@@ -153,6 +173,9 @@ function renderResult() {
     ${r.pautas.map((p) => `<p><b>${esc(p.titulo)}</b></p>${list(p.pontos)}`).join("") || `<p class="hint">Nenhuma.</p>`}
     <h3>Decisões</h3>${list(r.decisoes)}
     <h3>Pendências / dúvidas</h3>${list(r.pendencias)}
+    ${r.planejamento?.etapas.length ? `<h3>Planejamento</h3>
+      <p>${esc(r.planejamento.objetivo)}</p>
+      <ol>${r.planejamento.etapas.map((e) => `<li><b>${esc(e.etapa)}</b>${e.sugestao ? ` <span class="selo">sugestão</span>` : ""}<br>${esc(e.como)}${quem(e) ? `<br><small>${esc(quem(e))}</small>` : ""}</li>`).join("")}</ol>` : ""}
     <p class="tag">Gerado por ${esc(r.model)} em ${dateStr(em)} ${hhmm(em)}. As demandas foram atualizadas acima.</p>`;
 }
 
@@ -198,7 +221,7 @@ async function comecar() {
         navigator.vibrate?.([300, 100, 300]);
       }
     },
-    aoFecharParte() { renderAndamento(); agendarSincronia(0); },
+    aoFecharParte() { renderAndamento(); sincronizar(); }, // sem relógio: numa aba escondida ele atrasa
     aoFalhar(de, ate) {
       if (ate - de < 5000) return;
       addSegment(`[Pode faltar um trecho sem gravação entre ${hhmm(de)} e ${hhmm(ate)}]`, { t: de, falha: true }, m);
@@ -208,7 +231,7 @@ async function comecar() {
       if (gravador?.estado === "gravando") setStatus(`Gravando ${relogio((Date.now() - desde) / 1000)}`, true);
     },
     aoAlerta(t) { alerta("som", t); },
-    aoTela(ok) { alerta("tela", ok ? "" : "Se a tela apagar, esta gravação para. Para gravar com a tela apagada, use o app Gravador do iPhone."); },
+    aoTela(ok) { alerta("tela", ok ? "" : IOS ? "Se a tela apagar, esta gravação para. Para gravar com a tela apagada, use o app Gravador do iPhone." : "O computador pode dormir e parar a gravação. Deixe-o na tomada, com a tampa aberta."); },
   });
   $("#btn-record").disabled = true;
   try {
@@ -219,15 +242,16 @@ async function comecar() {
     setStatus("Gravando 0:00", true);
     $("#nivel").hidden = false;
     renderTranscript();
+    renderVivo();
     if (!localStorage.getItem("dica-nao-perturbe")) {
       localStorage.setItem("dica-nao-perturbe", "1");
-      toast("Ligue o Não Perturbe: uma ligação interrompe a gravação.", 7000);
+      toast(IOS ? "Ligue o Não Perturbe: uma ligação interrompe a gravação." : "Deixe na tomada e com a tampa aberta. Com fone, o microfone só ouve você.", 7000);
     }
   } catch (e) {
     gravador = null;
     setStatus("Sem microfone", false);
     toast(e?.name === "NotAllowedError"
-      ? "O iPhone não liberou o microfone. Veja em Ajustes › Apps › Safari › Microfone."
+      ? (IOS ? "O iPhone não liberou o microfone. Veja em Ajustes › Apps › Safari › Microfone." : "O navegador não liberou o microfone. Clique no ícone ao lado do endereço e permita o microfone.")
       : "Não consegui abrir o microfone. Feche outros apps que gravam e tente de novo.", 7000);
   } finally {
     $("#btn-record").disabled = false;
@@ -249,8 +273,12 @@ async function parar() {
 
 async function toggleRecord() {
   if (!recording) return comecar();
+  const m = current;
   await parar();
-  abrirFinalizar();
+  m.querPauta = true; // guardado: se faltar internet agora, o pedido segue quando ela voltar
+  await guardar(m);
+  toast("Gravação salva. A pauta e o planejamento saem sozinhos.", 6000);
+  render();
 }
 
 // ---------- áudio pronto e texto colado ----------
@@ -304,6 +332,14 @@ function markDemand() {
 }
 
 // ---------- pauta ----------
+async function pedirPauta(m) {
+  await enviarReuniao(m, true);
+  const espera = (await deposito.partesDe(m.id)).filter((p) => p.fechada).map((p) => p.n);
+  m.sit = await api(`reunioes/${m.id}/pauta`, { metodo: "POST", json: { espera } });
+  m.querPauta = false;
+  await guardar(m);
+}
+
 async function gerarPauta() {
   const m = current;
   const refazer = m.sit?.pauta?.estado === "pronta" && m.demands.some((d) => d.ai);
@@ -311,10 +347,7 @@ async function gerarPauta() {
   const btn = $("#btn-ai");
   btn.disabled = true;
   try {
-    await enviarReuniao(m, true);
-    const espera = (await deposito.partesDe(m.id)).filter((p) => p.fechada).map((p) => p.n);
-    m.sit = await api(`reunioes/${m.id}/pauta`, { metodo: "POST", json: { espera } });
-    guardar(m);
+    await pedirPauta(m);
     closeDialogs();
     toast("Pedido feito. A pauta aparece aqui quando ficar pronta.", 4000);
     if (m === current) render();
@@ -382,7 +415,7 @@ async function buscarSituacao(m) {
   if (JSON.stringify(sit) !== antes) {
     m.sit = sit;
     await guardar(m);
-    if (m === current) { renderTranscript(); renderResult(); }
+    if (m === current) { renderTranscript(); renderVivo(); renderResult(); }
   } else if (m === current) renderAndamento();
   aplicarPauta(m);
 }
@@ -404,12 +437,19 @@ async function sincronizar() {
     }
     await receberReunioes();
     entrou = true;
+    for (const m of meetings) if (m.querPauta && !(recording && m === current)) {
+      try { await pedirPauta(m); } catch (e) {
+        if (e.codigo !== 410) throw e;
+        m.querPauta = false;
+      }
+      if (m === current) render();
+    }
     await enviarPendentes((p) => {
       const m = meetings.find((x) => x.id === p.reuniao);
       if (m) buscarSituacao(m).catch(() => {});
     });
     for (const m of meetings) if (emAndamento(m) || m === current) await buscarSituacao(m);
-    if (meetings.some(emAndamento)) espera = 4000;
+    if (recording || meetings.some(emAndamento)) espera = 4000;
   } catch (e) {
     if (e.codigo === 401) { entrou = false; pedirEntrada(); }
     else espera = 10000;
@@ -474,6 +514,10 @@ function exportText() {
     const extra = [d.owner && `resp.: ${d.owner}`, d.due && `prazo: ${d.due}`].filter(Boolean).join(" · ");
     out.push(`${i + 1}. ${d.text}${extra ? ` (${extra})` : ""}`);
   });
+  if (r?.planejamento?.etapas.length) {
+    out.push("", "*Planejamento*", r.planejamento.objetivo);
+    r.planejamento.etapas.forEach((e, i) => out.push(`${i + 1}. ${e.etapa}${quem(e) ? ` (${quem(e)})` : ""}${e.sugestao ? " _sugestão_" : ""}`, `   - ${e.como}`));
+  }
   if (r?.pendencias.length) { out.push("", "*Pendências*"); r.pendencias.forEach((x) => out.push(`• ${x}`)); }
   if (!r && lista.length) {
     out.push("", "*Transcrição*");
@@ -696,6 +740,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 // ---------- início ----------
 (async () => {
+  $("#btn-tela-apagada").hidden = !IOS;
   try {
     meetings = (await deposito.listar("reunioes")).sort((a, b) => b.createdAt - a.createdAt);
     settings.keywords = (await deposito.ajuste("keywords")) || DEFAULT_KEYWORDS;

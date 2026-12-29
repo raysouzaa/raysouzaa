@@ -142,3 +142,11 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .passos { padding-left: 22px; margin: 12px 0; }
 .passos li { margin: 8px 0; }
 label.btn.block { text-align: center; }
+.vivo-agora { font-size: 18px; font-weight: 600; margin: 8px 0; }
+.vivo-linhas { list-style: none; padding: 0; margin: 0; max-height: 30vh; overflow-y: auto; }
+.vivo-linhas li { margin: 6px 0; }
+.vivo-linhas small, #result small { color: var(--muted); }
+#vivo-demandas ul { margin: 4px 0 0; padding-left: 20px; }
+#result ol { margin: 0; padding-left: 22px; }
+#result ol li { margin: 10px 0; }
+.selo { font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }

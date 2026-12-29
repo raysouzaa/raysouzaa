@@ -30,6 +30,13 @@
       <input id="meeting-name" class="input" placeholder="Nome da reunião (ex.: Reunião de obra)" autocomplete="off">
     </section>
 
+    <section class="card" id="vivo-card" hidden>
+      <span class="label" id="vivo-titulo">Acontecendo agora</span>
+      <p id="vivo-agora" class="vivo-agora" aria-live="polite"></p>
+      <ul id="vivo-linhas" class="vivo-linhas"></ul>
+      <div id="vivo-demandas"></div>
+    </section>
+
     <section class="card transcript-card">
       <div class="transcript-head">
         <span class="label">Transcrição</span>
@@ -57,12 +64,12 @@
         <span class="hint" id="demand-count">0</span>
       </div>
       <ul id="demands" class="demands"></ul>
-      <p class="hint" id="demands-empty">No fim, toque em <b>Gerar pauta e demandas</b> e as demandas aparecem aqui sozinhas. Se quiser garantir alguma, toque em <b>★ Marcar demanda</b> na hora.</p>
+      <p class="hint" id="demands-empty">No fim da reunião, as demandas aparecem aqui sozinhas. Se quiser garantir alguma, toque em <b>★ Marcar demanda</b> na hora.</p>
     </section>
 
     <section class="card" id="result-card" hidden>
       <div class="transcript-head">
-        <span class="label">Pauta gerada</span>
+        <span class="label">Pauta e planejamento</span>
       </div>
       <div id="result"></div>
     </section>
@@ -78,7 +85,7 @@
   <!-- Menu de finalizar -->
   <dialog id="dlg-more" class="sheet">
     <h2>Finalizar reunião</h2>
-    <button class="btn block primary" id="btn-ai">✨ Gerar pauta e demandas</button>
+    <button class="btn block primary" id="btn-ai">✨ Gerar pauta e planejamento</button>
     <p class="hint" id="dica-ai"></p>
     <button class="btn block" id="btn-share">Compartilhar (WhatsApp, e-mail…)</button>
     <button class="btn block" id="btn-copy">Copiar texto</button>
